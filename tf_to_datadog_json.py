@@ -250,11 +250,30 @@ def convert_query_table(qt_def):
             }
             request_obj["formulas"].append(formula_obj)
         
-        # Add sort
-        request_obj["sort"] = {
-            "count": 500,
-            "order_by": [{"type": "formula", "index": 0, "order": "desc"}]
-        }
+        # Add sort (if present in HCL)
+        sorts = req.get('sort', [])
+        if sorts:
+            sort = sorts[0]
+            sort_obj = {
+                "count": sort.get('count', 500),
+                "order_by": []
+            }
+            
+            order_bys = sort.get('order_by', [])
+            for ob in order_bys:
+                sort_obj["order_by"].append({
+                    "type": ob.get('type', 'formula'),
+                    "index": ob.get('index', 0),
+                    "order": ob.get('order', 'desc')
+                })
+            
+            request_obj["sort"] = sort_obj
+        else:
+            # Default sort if not specified
+            request_obj["sort"] = {
+                "count": 500,
+                "order_by": [{"type": "formula", "index": 0, "order": "desc"}]
+            }
         
         definition["requests"].append(request_obj)
     
@@ -315,8 +334,14 @@ def convert_query_value(qv_def):
     return definition
 
 def main():
-    tf_file = "identity/import/dashboards/iis_dashboard.tf"
-    output_file = "identity/import/dashboards/iis_dashboard.json"
+    if len(sys.argv) < 2:
+        print("Usage: python tf_to_datadog_json.py <input_tf_file> [output_json_file]")
+        print("\nExample:")
+        print("  python tf_to_datadog_json.py dashboard.tf dashboard.json")
+        sys.exit(1)
+    
+    tf_file = sys.argv[1]
+    output_file = sys.argv[2] if len(sys.argv) > 2 else tf_file.replace('.tf', '.json')
     
     print("=" * 70)
     print("Terraform HCL to Datadog JSON Converter")
